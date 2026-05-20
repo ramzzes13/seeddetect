@@ -1,0 +1,17 @@
+.DS_Store
+.venv/
+__pycache__/
+*.pyc
+
+# Local inputs and generated outputs
+Output*/
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+*.bmp
+
+# Local datasets and table backups
+*.csv
+*.backup_*.csv
