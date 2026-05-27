@@ -1287,8 +1287,11 @@ def segment_all_seeds(img_bgr: np.ndarray, paper_mask: np.ndarray, return_debug:
 def segment_black_seeds(img_bgr: np.ndarray, all_mask: np.ndarray, paper_mask: np.ndarray):
     h, w = img_bgr.shape[:2]
     diag = float(np.hypot(h, w))
-    lab = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2LAB)
-    light = lab[:, :, 0].astype(np.float32)
+    lab = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
+    light = lab[:, :, 0]
+    a_chan = lab[:, :, 1] - 128.0
+    b_chan = lab[:, :, 2] - 128.0
+    chroma = np.hypot(a_chan, b_chan)
     valid = (all_mask > 0) & (paper_mask > 0)
 
     l_core = 75.0
@@ -1320,7 +1323,11 @@ def segment_black_seeds(img_bgr: np.ndarray, all_mask: np.ndarray, paper_mask: n
 
     grown = cv2.morphologyEx(grown, cv2.MORPH_CLOSE, kernel_grow, iterations=1)
     interior = cv2.erode(grown, kernel_small)
-    bright_edge = (light > l_core + 12.0) & (grown > 0) & (interior == 0)
+    # When a true black seed touches a neighboring peeled seed, dilation can
+    # leak into the neighbor through a warm, light-brown edge. Trim only that
+    # boundary; keep warm highlights inside genuinely black hulls.
+    warm_edge = (b_chan > 15.0) & (chroma > 15.0) & (light > l_core - 10.0)
+    bright_edge = ((light > l_core + 12.0) | warm_edge) & (grown > 0) & (interior == 0)
     grown[bright_edge] = 0
     grown = cv2.morphologyEx(grown, cv2.MORPH_OPEN, kernel_small, iterations=1)
 
